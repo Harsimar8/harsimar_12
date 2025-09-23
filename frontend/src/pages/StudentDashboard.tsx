@@ -1,3 +1,5 @@
+
+
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../utils/auth';
 import api from '../utils/api';
@@ -83,6 +85,7 @@ interface Notification {
   createdBy: string;
 }
 
+
 const StudentDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
@@ -92,40 +95,54 @@ const StudentDashboard: React.FC = () => {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [marks, setMarks] = useState<Mark[]>([]);
   const [fees, setFees] = useState<Fee[]>([]);
-  const [books, setBooks] = useState<Book[]>([]);
+
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-   const [issuedBooks, setIssuedBooks] = useState<Book[]>([]);
+
 
   useEffect(() => {
     fetchDashboardData();
   }, []);
 
+  useEffect(() => {
+      fetchAttendance();
+    }, []);
+  const fetchAttendance = async () => {
+    try {
+      const res = await api.get('/student/attendance');
+      setAttendance(res.data);  // should be array of attendance records
+    } catch (err) {
+      console.error('Error fetching attendance:', err);
+    }
+  };
+
+
+
+
+
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
-      const [profileRes, timetableRes, assignmentsRes, attendanceRes, marksRes, feesRes, booksRes, notificationsRes] = await Promise.all([
+      const [profileRes, timetableRes, assignmentsRes, attendanceRes, marksRes, feesRes] = await Promise.all([
         api.get('/student/profile'),
         api.get('/student/timetable/today'),
         api.get('/student/assignments'),
         api.get('/student/attendance'),
         api.get('/student/marks'),
         api.get('/student/fees'),
-        api.get('/library/books/issued'),
-        api.get('/library/books/available'),
-        api.get('/student/notifications')
       ]);
 
       setProfile(profileRes.data);
       setTimetable(timetableRes.data.timetable || []);
       setAssignments(assignmentsRes.data || []);
-      setAttendance(attendanceRes.data || []);
       setMarks(marksRes.data.marks || []);
       setFees(feesRes.data.fees || []);
-      setIssuedBooks(issuedBooksRes.data || []);
-      setBooks(booksRes.data || []);
-      setNotifications(notificationsRes.data || []);
+
+      // Fetch notifications separately
+      const notificationsRes = await api.get('/student/notifications');
+      setNotifications(notificationsRes?.data || []);
+
     } catch (err) {
       setError('Failed to fetch dashboard data');
       console.error('Error fetching dashboard data:', err);
@@ -133,6 +150,7 @@ const StudentDashboard: React.FC = () => {
       setLoading(false);
     }
   };
+
 
   const handleAssignmentSubmission = async (assignmentId: number, submissionText: string) => {
     try {
@@ -193,56 +211,56 @@ const StudentDashboard: React.FC = () => {
       </div>
 
       <div className="dashboard-tabs">
-        <button 
-          className={activeTab === 'overview' ? 'active' : ''} 
+        <button
+          className={activeTab === 'overview' ? 'active' : ''}
           onClick={() => setActiveTab('overview')}
         >
           Overview
         </button>
-        <button 
-          className={activeTab === 'profile' ? 'active' : ''} 
+        <button
+          className={activeTab === 'profile' ? 'active' : ''}
           onClick={() => setActiveTab('profile')}
         >
           Profile
         </button>
-        <button 
-          className={activeTab === 'timetable' ? 'active' : ''} 
+        <button
+          className={activeTab === 'timetable' ? 'active' : ''}
           onClick={() => setActiveTab('timetable')}
         >
           Timetable
         </button>
-        <button 
-          className={activeTab === 'assignments' ? 'active' : ''} 
+        <button
+          className={activeTab === 'assignments' ? 'active' : ''}
           onClick={() => setActiveTab('assignments')}
         >
           Assignments
         </button>
-        <button 
-          className={activeTab === 'attendance' ? 'active' : ''} 
+        <button
+          className={activeTab === 'attendance' ? 'active' : ''}
           onClick={() => setActiveTab('attendance')}
         >
           Attendance
         </button>
-        <button 
-          className={activeTab === 'marks' ? 'active' : ''} 
+        <button
+          className={activeTab === 'marks' ? 'active' : ''}
           onClick={() => setActiveTab('marks')}
         >
           Marks
         </button>
-        <button 
-          className={activeTab === 'fees' ? 'active' : ''} 
+        <button
+          className={activeTab === 'fees' ? 'active' : ''}
           onClick={() => setActiveTab('fees')}
         >
           Fees
         </button>
-        <button 
-          className={activeTab === 'library' ? 'active' : ''} 
+        <button
+          className={activeTab === 'library' ? 'active' : ''}
           onClick={() => setActiveTab('library')}
         >
           Library
         </button>
-        <button 
-          className={activeTab === 'notifications' ? 'active' : ''} 
+        <button
+          className={activeTab === 'notifications' ? 'active' : ''}
           onClick={() => setActiveTab('notifications')}
         >
           Notifications
@@ -419,7 +437,7 @@ const StudentDashboard: React.FC = () => {
                     </div>
                   </div>
                   <div className="assignment-actions">
-                    <button 
+                    <button
                       className="submit-btn"
                       onClick={() => {
                         const submission = prompt('Enter your submission:');
@@ -505,7 +523,7 @@ const StudentDashboard: React.FC = () => {
                     <span className={`status ${fee.status.toLowerCase()}`}>{fee.status}</span>
                   </div>
                   {fee.amount > fee.paidAmount && (
-                    <button 
+                    <button
                       className="pay-btn"
                       onClick={() => handleFeePayment(fee.id)}
                     >
@@ -518,51 +536,30 @@ const StudentDashboard: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'library' && (
-          <div className="library-tab">
-            <div className="library-header">
-              <h2>Issued Books</h2>
-            </div>
 
-            {issuedBooks.length === 0 ? (
-              <div>No books issued currently.</div>
-            ) : (
-              <div className="books-list">
-                {issuedBooks.map((book) => (
-                  <div key={book.id} className="book-item">
-                    <div className="book-title">{book.title}</div>
-                    <div className="book-author">by {book.author}</div>
-                    <div className="book-category">{book.category}</div>
-                    <div className="book-due-date">
-                      Due Date: {book.dueDate ? new Date(book.dueDate).toLocaleDateString() : 'N/A'}
+
+
+         {activeTab === 'notifications' && (
+                  <div className="notifications-tab">
+                    <div className="notifications-header">
+                      <h2>Notifications</h2>
+                    </div>
+                    <div className="notifications-list">
+                      {notifications.map((notification) => (
+                        <div key={notification.id} className="notification-item">
+                          <div className="notification-title">{notification.title}</div>
+                          <div className="notification-message">{notification.message}</div>
+                          <div className="notification-meta">
+                            <span>By: {notification.createdBy}</span>
+                            <span>Date: {new Date(notification.createdAt).toLocaleDateString()}</span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                )}
 
 
-        {activeTab === 'notifications' && (
-          <div className="notifications-tab">
-            <div className="notifications-header">
-              <h2>Notifications</h2>
-            </div>
-            <div className="notifications-list">
-              {notifications.map((notification) => (
-                <div key={notification.id} className="notification-item">
-                  <div className="notification-title">{notification.title}</div>
-                  <div className="notification-message">{notification.message}</div>
-                  <div className="notification-meta">
-                    <span>By: {notification.createdBy}</span>
-                    <span>Date: {new Date(notification.createdAt).toLocaleDateString()}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

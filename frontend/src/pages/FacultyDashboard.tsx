@@ -46,6 +46,7 @@ interface Notification {
   createdBy: string;
 }
 
+
 const FacultyDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
@@ -54,6 +55,13 @@ const FacultyDashboard: React.FC = () => {
   const [students, setStudents] = useState<{ studentId: number; name: string }[]>([]);
   const [profile, setProfile] = useState<FacultyProfile | null>(null);
   const [notifications, setNotifications] = useState([]);
+
+// Add this at the top, with other useState hooks
+const [newNotification, setNewNotification] = useState({
+  title: '',
+  message: '',
+  targetRole: 'STUDENT'
+});
 
 
   const [timetable, setTimetable] = useState<TimetableEntry[] | null>(null);
@@ -93,6 +101,7 @@ const FacultyDashboard: React.FC = () => {
 
       setProfile(profileRes.data);
       setStudents(studentsRes.data || []);
+      setNotifications(notificationsRes.data || []);
 
     } catch (err) {
       setError('Failed to fetch dashboard data');
@@ -117,17 +126,48 @@ const FacultyDashboard: React.FC = () => {
     }
   };
 
-  const handleCreateNotification = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await api.post('/faculty/notifications', newNotification);
-      alert('Notification created successfully!');
-      setNewNotification({ title: '', message: '', targetRole: 'STUDENT' });
-      fetchDashboardData();
-    } catch (err) {
-      alert('Failed to create notification');
-    }
-  };
+ const handleCreateNotification = async (e: React.FormEvent) => {
+   e.preventDefault();
+   try {
+     await api.post('/faculty/notifications', newNotification);
+     alert('Notification created successfully!');
+     setNewNotification({ title: '', message: '', targetRole: 'STUDENT' });
+     fetchDashboardData();
+   } catch (err) {
+     alert('Failed to create notification');
+   }
+ };
+
+const handleEditNotification = async (notification: Notification) => {
+  const newTitle = prompt("Enter new title", notification.title);
+  const newMessage = prompt("Enter new message", notification.message);
+  if (!newTitle || !newMessage) return;
+
+  try {
+    await api.put(`/faculty/notifications/${notification.id}`, {
+      ...notification,
+      title: newTitle,
+      message: newMessage
+    });
+    alert("Notification updated successfully");
+    fetchDashboardData();
+  } catch (err) {
+    alert("Failed to update notification");
+  }
+};
+
+const handleDeleteNotification = async (id: number) => {
+  if (!window.confirm("Are you sure you want to delete this notification?")) return;
+
+  try {
+    await api.delete(`/faculty/notifications/${id}`);
+    alert("Notification deleted successfully");
+    fetchDashboardData();
+  } catch (err) {
+    alert("Failed to delete notification");
+  }
+};
+
 
 
    const [markedStudents, setMarkedStudents] = useState<number[]>([]);
@@ -255,19 +295,26 @@ const FacultyDashboard: React.FC = () => {
 
 
         </div>
+       <div className="overview-section">
+         <h3>Recent Notifications</h3>
+         <div className="notifications-list">
+           {notifications
+             .slice(0, 3) // latest 3 notifications
+             .map((notification: Notification) => (
+               <div key={notification.id} className="notification-item">
+                 <div className="notification-title">{notification.title}</div>
+                 <div className="notification-message">{notification.message}</div>
+                 <div className="notification-date">
+                   {new Date(notification.createdAt).toLocaleDateString()} by {notification.createdBy}
+                 </div>
+               </div>
+             ))}
+         </div>
+       </div>
 
-        <div className="overview-section">
-          <h3>Recent Notifications</h3>
-          <div className="notifications-list">
-            {notifications.slice(0, 3).map((notification) => (
-              <div key={notification.id} className="notification-item">
-                <div className="notification-title">{notification.title}</div>
-                <div className="notification-message">{notification.message}</div>
-                <div className="notification-date">{new Date(notification.createdAt).toLocaleDateString()}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+
+
+
       </div>
     </div>
   )}
@@ -543,26 +590,20 @@ const FacultyDashboard: React.FC = () => {
                       onChange={(e) => setNewNotification({...newNotification, title: e.target.value})}
                       required
                     />
-                  </div>
-                  <div className="form-group">
-                    <label>Message:</label>
                     <textarea
                       value={newNotification.message}
                       onChange={(e) => setNewNotification({...newNotification, message: e.target.value})}
                       required
                     />
-                  </div>
-                  <div className="form-group">
-                    <label>Target Role:</label>
                     <select
                       value={newNotification.targetRole}
                       onChange={(e) => setNewNotification({...newNotification, targetRole: e.target.value})}
                       required
                     >
                       <option value="STUDENT">Student</option>
-                      <option value="FACULTY">Faculty</option>
-                      <option value="ADMIN">Admin</option>
                     </select>
+
+
                   </div>
                   <button type="submit" className="submit-btn">Create Notification</button>
                 </form>
@@ -571,16 +612,25 @@ const FacultyDashboard: React.FC = () => {
 
             <div className="notifications-list">
               <h3>Existing Notifications</h3>
-              {notifications.map((notification) => (
+              {notifications.map((notification: Notification) => (
                 <div key={notification.id} className="notification-item">
                   <div className="notification-title">{notification.title}</div>
                   <div className="notification-message">{notification.message}</div>
                   <div className="notification-meta">
-                    <span>By: {notification.createdBy}</span>
+
                     <span>Date: {new Date(notification.createdAt).toLocaleDateString()}</span>
                   </div>
+                  {user?.username && notification.createdBy === user.username && (
+                    <div className="notification-actions">
+                      <button onClick={() => handleEditNotification(notification)}>Edit</button>
+                      <button onClick={() => handleDeleteNotification(notification.id)}>Delete</button>
+                    </div>
+                  )}
+
+
                 </div>
               ))}
+
             </div>
           </div>
         )}

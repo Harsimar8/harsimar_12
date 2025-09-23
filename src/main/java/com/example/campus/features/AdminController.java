@@ -11,6 +11,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+
 
 import com.example.campus.entity.BookIssue;         // ✅ entity
 import com.example.campus.repository.BookIssueRepository; // ✅ repository
@@ -307,6 +309,7 @@ public class AdminController {
         }
     }
 
+
     @PostMapping("/notifications")
     public ResponseEntity<?> createNotification(@RequestBody Map<String, Object> notificationData, @AuthenticationPrincipal UserDetails userDetails) {
         try {
@@ -333,7 +336,32 @@ public class AdminController {
         }
     }
 
-    @PostMapping("/fees")
+
+
+    @PutMapping("/notifications/{id}")
+    public ResponseEntity<?> updateNotification(
+            @PathVariable Long id,
+            @RequestBody Notification request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return notificationRepository.findById(id).map(notification -> {
+            notification.setTitle(request.getTitle());
+            notification.setMessage(request.getMessage());
+            notification.setTargetRole(request.getTargetRole());
+            notification.setCreatedBy(userDetails.getUsername());
+            notificationRepository.save(notification);
+            return ResponseEntity.ok(Map.of("message", "Notification updated successfully"));
+        }).orElse(ResponseEntity.status(404).body(Map.of("error", "Notification not found")));
+    }
+
+    @DeleteMapping("/notifications/{id}")
+    public ResponseEntity<?> deleteNotification(@PathVariable Long id) {
+        return notificationRepository.findById(id).map(notification -> {
+            notificationRepository.delete(notification);
+            return ResponseEntity.ok(Map.of("message", "Notification deleted successfully"));
+        }).orElse(ResponseEntity.status(404).body(Map.of("error", "Notification not found")));
+    }
+
+@PostMapping("/fees")
     public ResponseEntity<?> createFee(@RequestBody Map<String, Object> feeData, @AuthenticationPrincipal UserDetails userDetails) {
         try {
             Fee fee = new Fee();

@@ -657,120 +657,206 @@ function FeedbackManagement() {
 }
 
 function NotificationManagement() {
-	const [notifications, setNotifications] = useState<any[]>([])
-	const [newNotification, setNewNotification] = useState({
-		title: '',
-		message: '',
-		targetRole: 'ALL'
-	})
-	const [loading, setLoading] = useState(true)
-	const [submitting, setSubmitting] = useState(false)
-	const [message, setMessage] = useState('')
+  const [notifications, setNotifications] = useState<any[]>([])
+  const [newNotification, setNewNotification] = useState({
+    title: '',
+    message: '',
+    targetRole: 'STUDENT' // default role
+  })
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [message, setMessage] = useState('')
+  const [editingNotification, setEditingNotification] = useState<any | null>(null)
 
-	useEffect(() => {
-		fetchNotifications()
-	}, [])
+  useEffect(() => {
+    fetchNotifications()
+  }, [])
 
-	const fetchNotifications = async () => {
-		try {
-			const res = await api.get('/admin/notifications')
-			setNotifications(res.data)
-		} catch (err) {
-			console.error('Failed to fetch notifications:', err)
-		} finally {
-			setLoading(false)
-		}
-	}
+  const fetchNotifications = async () => {
+    try {
+      const res = await api.get('/admin/notifications')
+      setNotifications(res.data)
+    } catch (err: any) {
+      console.error('Fetch notifications error:', err.response?.data || err)
+      setMessage('Failed to load notifications')
+    } finally {
+      setLoading(false)
+    }
+  }
 
-	const handleSubmit = async (e: React.FormEvent) => {
-		e.preventDefault()
-		setSubmitting(true)
-		setMessage('')
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSubmitting(true)
+    setMessage('')
 
-		try {
-			await api.post('/admin/notifications', newNotification)
-			setMessage('Notification created successfully!')
-			setNewNotification({
-				title: '',
-				message: '',
-				targetRole: 'ALL'
-			})
-			fetchNotifications()
-		} catch (err) {
-			setMessage('Failed to create notification')
-		} finally {
-			setSubmitting(false)
-		}
-	}
+    try {
+      if (editingNotification) {
+        // 🔄 Update existing notification
+        const res = await api.put(`/admin/notifications/${editingNotification.id}`, newNotification)
+        console.log('Update response:', res.data)
+        setMessage('Notification updated successfully!')
+        setEditingNotification(null)
+      } else {
+        // ➕ Create new notification
+        if (newNotification.targetRole === 'ALL') {
+          // Send to all roles individually
+          const roles = ['STUDENT', 'FACULTY', 'ADMIN']
+          for (const role of roles) {
+            const res = await api.post('/admin/notifications', { ...newNotification, targetRole: role })
+            console.log(`Notification sent to ${role}:`, res.data)
+          }
+          setMessage('Notification sent to all users!')
+        } else {
+          const res = await api.post('/admin/notifications', newNotification)
+          console.log('Create response:', res.data)
+          setMessage('Notification created successfully!')
+        }
+      }
 
-	if (loading) return <div className="loading">Loading notifications...</div>
+      setNewNotification({ title: '', message: '', targetRole: 'STUDENT' })
+      fetchNotifications()
+    } catch (err: any) {
+      console.error('Notification save error:', err.response?.data || err)
+      setMessage('Failed to save notification')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
-	return (
-		<div className="tab-content">
-			<h2>Notification Management</h2>
-			
-			<div className="notification-form-section">
-				<h3>Create New Notification</h3>
-				<form onSubmit={handleSubmit} className="notification-form">
-					<div className="form-group">
-						<label>Title</label>
-						<input
-							type="text"
-							value={newNotification.title}
-							onChange={(e) => setNewNotification({...newNotification, title: e.target.value})}
-							required
-						/>
-					</div>
-					<div className="form-group">
-						<label>Message</label>
-						<textarea
-							value={newNotification.message}
-							onChange={(e) => setNewNotification({...newNotification, message: e.target.value})}
-							rows={4}
-							required
-						/>
-					</div>
-					<div className="form-group">
-						<label>Target Role</label>
-						<select
-							value={newNotification.targetRole}
-							onChange={(e) => setNewNotification({...newNotification, targetRole: e.target.value})}
-						>
-							<option value="STUDENT">Students</option>
-							<option value="FACULTY">Faculty</option>
-							<option value="ADMIN">Admin</option>
-							<option value="ALL">All Users</option>
-						</select>
-					</div>
-					<button type="submit" disabled={submitting} className="submit-button">
-						{submitting ? 'Creating...' : 'Create Notification'}
-					</button>
-					{message && <div className="message">{message}</div>}
-				</form>
-			</div>
+  const handleEdit = (notification: any) => {
+    setEditingNotification(notification)
+    setNewNotification({
+      title: notification.title,
+      message: notification.message,
+      targetRole: notification.targetRole
+    })
+  }
 
-			<div className="notifications-list">
-				<h3>All Notifications</h3>
-				{notifications.map((notification, index) => (
-					<div key={index} className="notification-card">
-						<div className="notification-header">
-							<h4>{notification.title}</h4>
-							<span className="notification-target">{notification.targetRole}</span>
-						</div>
-						<p className="notification-message">{notification.message}</p>
-						<div className="notification-footer">
-							<span className="notification-date">
-								{new Date(notification.createdAt).toLocaleDateString()}
-							</span>
-							<span className="notification-author">By: {notification.createdBy}</span>
-						</div>
-					</div>
-				))}
-			</div>
-		</div>
-	)
+  const handleDelete = async (id: number) => {
+    if (!window.confirm('Are you sure you want to delete this notification?')) return
+    setSubmitting(true)
+    setMessage('')
+
+    try {
+      const res = await api.delete(`/admin/notifications/${id}`)
+      console.log('Delete response:', res.data)
+      setMessage('Notification deleted successfully!')
+      fetchNotifications()
+    } catch (err: any) {
+      console.error('Delete notification error:', err.response?.data || err)
+      setMessage('Failed to delete notification')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (loading) return <div className="loading">Loading notifications...</div>
+
+  return (
+    <div className="tab-content">
+      <h2>Notification Management</h2>
+
+      <div className="notification-form-section">
+        <h3>{editingNotification ? 'Edit Notification' : 'Create New Notification'}</h3>
+        <form onSubmit={handleSubmit} className="notification-form">
+          <div className="form-group">
+            <label>Title</label>
+            <input
+              type="text"
+              value={newNotification.title}
+              onChange={(e) =>
+                setNewNotification({ ...newNotification, title: e.target.value })
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Message</label>
+            <textarea
+              value={newNotification.message}
+              onChange={(e) =>
+                setNewNotification({ ...newNotification, message: e.target.value })
+              }
+              rows={4}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Target Role</label>
+            <select
+              value={newNotification.targetRole}
+              onChange={(e) =>
+                setNewNotification({ ...newNotification, targetRole: e.target.value })
+              }
+            >
+              <option value="STUDENT">Student</option>
+              <option value="FACULTY">Faculty</option>
+              <option value="ADMIN">Admin</option>
+              <option value="ALL">All Users</option>
+            </select>
+          </div>
+
+          <button type="submit" disabled={submitting} className="submit-button">
+            {submitting
+              ? editingNotification
+                ? 'Updating...'
+                : 'Creating...'
+              : editingNotification
+              ? 'Update Notification'
+              : 'Create Notification'}
+          </button>
+
+          {editingNotification && (
+            <button
+              type="button"
+              className="cancel-button"
+              onClick={() => {
+                setEditingNotification(null)
+                setNewNotification({ title: '', message: '', targetRole: 'STUDENT' })
+              }}
+            >
+              Cancel Edit
+            </button>
+          )}
+          {message && <div className="message">{message}</div>}
+        </form>
+      </div>
+
+      <div className="notifications-list">
+        <h3>All Notifications</h3>
+        {notifications.map((notification, index) => (
+          <div key={index} className="notification-card">
+            <div className="notification-header">
+              <h4>{notification.title}</h4>
+              <span className="notification-target">{notification.targetRole}</span>
+            </div>
+            <p className="notification-message">{notification.message}</p>
+            <div className="notification-footer">
+              <span className="notification-date">
+                {new Date(notification.createdAt).toLocaleDateString()}
+              </span>
+              <span className="notification-author">By: {notification.createdBy}</span>
+            </div>
+            <div className="notification-actions">
+              <button
+                className="edit-button"
+                onClick={() => handleEdit(notification)}
+              >
+                Edit
+              </button>
+              <button
+                className="delete-button"
+                onClick={() => handleDelete(notification.id)}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
-
 function AnalyticsManagement() {
 	const [analytics, setAnalytics] = useState<any>({})
 	const [loading, setLoading] = useState(true)

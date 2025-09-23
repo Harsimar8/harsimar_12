@@ -1,3 +1,6 @@
+
+
+
 package com.example.campus.features;
 
 import com.example.campus.entity.*;
@@ -22,34 +25,34 @@ public class StudentController {
 
     @Autowired
     private AttendanceRepository attendanceRepository;
-    
+
     @Autowired
     private AssignmentRepository assignmentRepository;
-    
+
     @Autowired
     private AssignmentSubmissionRepository submissionRepository;
-    
+
     @Autowired
     private MarkRepository markRepository;
-    
+
     @Autowired
     private FeeRepository feeRepository;
-    
+
     @Autowired
     private NotificationRepository notificationRepository;
-    
+
     @Autowired
     private FeedbackRepository feedbackRepository;
-    
+
     @Autowired
     private UserRepository userRepository;
-    
+
     @Autowired
     private StudentRepository studentRepository;
-    
+
     @Autowired
     private SubjectRepository subjectRepository;
-    
+
     @Autowired
     private TimetableRepository timetableRepository;
 
@@ -74,18 +77,18 @@ public class StudentController {
 
             // Today's attendance
             List<Attendance> todayAttendance = attendanceRepository.findByStudentIdAndDate(studentId, today);
-            
+
             // Pending assignments
             List<Assignment> pendingAssignments = assignmentRepository.findUpcomingAssignments(LocalDateTime.now());
-            
+
             // Fee status
             BigDecimal totalPaid = feeRepository.calculateTotalPaid(studentId);
             BigDecimal totalPending = feeRepository.calculateTotalPending(studentId);
-            
+
             // Recent notifications
             List<Notification> notifications = notificationRepository.findByTargetRoleOrAll(Notification.TargetRole.STUDENT);
             notifications = notifications.stream().limit(5).toList();
-            
+
             // CGPA calculation
             Double cgpa = markRepository.calculateCGPA(studentId);
             if (cgpa == null) cgpa = 0.0;
@@ -132,7 +135,7 @@ public class StudentController {
             List<Attendance> attendance = attendanceRepository.findByStudentIdAndSubject(user.getId(), subject);
             Long present = attendanceRepository.countPresentByStudentAndSubject(user.getId(), subject);
             Long total = attendanceRepository.countTotalByStudentAndSubject(user.getId(), subject);
-            
+
             Map<String, Object> result = new HashMap<>();
             result.put("attendance", attendance);
             result.put("present", present);
@@ -278,12 +281,27 @@ public class StudentController {
 
     @GetMapping("/notifications")
     public ResponseEntity<?> getNotifications(@AuthenticationPrincipal UserDetails userDetails) {
-        try {
-            List<Notification> notifications = notificationRepository.findByTargetRoleOrAll(Notification.TargetRole.STUDENT);
-            return ResponseEntity.ok(notifications);
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+        User user = userRepository.findByUsername(userDetails.getUsername()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "User not found"));
         }
+
+        // Fetch notifications for STUDENT or ALL
+        List<Notification> notifications = notificationRepository.findByTargetRoleOrAll(Notification.TargetRole.STUDENT);
+
+        // Convert LocalDateTime to string for frontend
+        List<Map<String, Object>> response = new ArrayList<>();
+        for (Notification n : notifications) {
+            Map<String, Object> notif = new HashMap<>();
+            notif.put("id", n.getId());
+            notif.put("title", n.getTitle());
+            notif.put("message", n.getMessage());
+            notif.put("createdBy", n.getCreatedBy());
+            notif.put("createdAt", n.getCreatedAt() != null ? n.getCreatedAt().toString() : null);
+            response.add(notif);
+        }
+
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/profile")
@@ -331,13 +349,13 @@ public class StudentController {
 
             // Get today's day of week
             String today = LocalDate.now().getDayOfWeek().toString();
-            
+
             // Try to find actual timetable, if not found create mock data
             List<Timetable> timetable = timetableRepository.findByDayOfWeek(Timetable.DayOfWeek.valueOf(today));
             if (timetable.isEmpty()) {
                 // Create mock timetable data
                 List<Map<String, Object>> mockTimetable = new ArrayList<>();
-                
+
                 Map<String, Object> class1 = new HashMap<>();
                 class1.put("id", 1L);
                 class1.put("subject", "Operating Systems");
@@ -383,7 +401,7 @@ public class StudentController {
                 result.put("totalClasses", 4);
                 result.put("totalHours", 4.0);
                 result.put("day", today);
-                
+
                 return ResponseEntity.ok(result);
             }
 
@@ -392,7 +410,7 @@ public class StudentController {
             result.put("totalClasses", timetable.size());
             result.put("totalHours", timetable.size() * 1.0); // Assuming 1 hour per class
             result.put("day", today);
-            
+
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
@@ -406,11 +424,11 @@ public class StudentController {
             if (subjects.isEmpty()) {
                 // Create mock subjects
                 List<Map<String, Object>> mockSubjects = new ArrayList<>();
-                
-                String[] subjectNames = {"Operating Systems", "Computer Networks", "Data Structures", 
-                                       "Database Management", "Software Engineering", "Web Development"};
+
+                String[] subjectNames = {"Operating Systems", "Computer Networks", "Data Structures",
+                        "Database Management", "Software Engineering", "Web Development"};
                 String[] subjectCodes = {"CS301", "CS302", "CS303", "CS304", "CS305", "CS306"};
-                
+
                 for (int i = 0; i < subjectNames.length; i++) {
                     Map<String, Object> subject = new HashMap<>();
                     subject.put("id", (long)(i + 1));
@@ -422,15 +440,14 @@ public class StudentController {
                     subject.put("academicYear", "2023-24");
                     mockSubjects.add(subject);
                 }
-                
+
                 return ResponseEntity.ok(mockSubjects);
             }
-            
+
             return ResponseEntity.ok(subjects);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
         }
     }
 }
-
 
